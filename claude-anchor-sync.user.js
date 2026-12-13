@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          claude-anchor-sync
 // @namespace     https://github.com/xcsbkv
-// @version       0.2.0
+// @version       0.2.1
 // @description   claude.ai の選択範囲をアンカーとして Obsidian へ継続同期する
 // @author        xcsbkv
 // @match         https://claude.ai/*
@@ -1798,7 +1798,7 @@ ${e.message}`);
   var CONFIG_KEYS = Object.freeze({
     hotkey: "hotkey"
   });
-  var DEFAULT_HOTKEY = "Ctrl+Shift+H";
+  var DEFAULT_HOTKEY = "Ctrl+Shift+A";
   function matchesHotkey(e, spec) {
     const parts = String(spec).split("+").map((s) => s.trim().toLowerCase());
     const key = parts.pop();
@@ -1974,8 +1974,8 @@ ${detail ?? ""}`);
         notify("error", title, err.message);
       });
     }, true);
-    const build = "anchor-sync-build:9c9cfe91945f".split(":")[1];
-    console.log(`[anchor-sync] 起動しました v${"0.2.0"} build ${build}（${hotkey}）。変更するには GM_setValue('hotkey', …）`);
+    const build = "anchor-sync-build:1fa1eca02ecb".split(":")[1];
+    console.log(`[anchor-sync] 起動しました v${"0.2.1"} build ${build}（${hotkey}）。変更するには GM_setValue('hotkey', …）`);
   }
   install();
   var publicApi = { normalize, NORMALIZE_VERSION };
