@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          claude-anchor-sync
 // @namespace     https://github.com/xcsbkv
-// @version       0.2.1
+// @version       0.2.2
 // @description   claude.ai の選択範囲をアンカーとして Obsidian へ継続同期する
 // @author        xcsbkv
 // @match         https://claude.ai/*
@@ -626,7 +626,7 @@ normalize() は userscript に埋め込まれており、その出力を変え�
     "th",
     "div"
   ]);
-  var UI_MARKER_ATTRS = ["data-cds", "role", "aria-hidden"];
+  var UI_MARKER_ATTRS = ["data-cds", "role", "aria-hidden", "data-not-prose"];
   var MIN_ADOPTED_RATIO = 0.5;
   var SelectorStaleError = class extends Error {
     constructor(selectors) {
@@ -1062,7 +1062,9 @@ normalize() の規則と原文の対応が想定と違う可能性がありま�
     if (hits.length === 0) {
       return {
         status: "not_found",
-        reason: "選択テキストが会話 JSON のどの text ブロックにも見つかりません。UI テキストの混入、または thinking / tool ブロックの選択が疑われます。"
+        reason: `選択テキストが会話 JSON のどの text ブロックにも見つかりません。
+選択（正規化後）: ${runEnds(needle.trim())}
+UI テキストの混入、または thinking / tool ブロックの選択が疑われます。`
       };
     }
     if (hits.length === 1) {
@@ -1172,9 +1174,13 @@ normalize() の規則と原文の対応が想定と違う可能性がありま�
       }
     }
     if (solutions.length === 0) {
+      const k = longestOrderedPrefix(blocks, cleaned, maxGap);
       return {
         status: "not_found",
-        reason: "連続部分が会話 JSON 上で順序どおりに見つかりません。\nUI テキストの混入、または選択が複数メッセージにまたがっている可能性があります。"
+        failed_run: k,
+        reason: `連続部分が会話 JSON 上で順序どおりに見つかりません。
+止まったのは ${cleaned.length} 個中 ${k + 1} 個目: ${runEnds(cleaned[k])}
+UI テキストの混入、または選択が複数メッセージにまたがっている可能性があります。`
       };
     }
     if (solutions.length > 1) {
@@ -1208,6 +1214,27 @@ normalize() の規則と原文の対応が想定と違う可能性がありま�
       raw_end: span.end,
       runs: cleaned.length
     };
+  }
+  function longestOrderedPrefix(blocks, runs, maxGap) {
+    let best = 0;
+    for (const b of blocks) {
+      for (const first of allOffsets(b.normalized, runs[0])) {
+        let n = 1;
+        let cursor = first + runs[0].length;
+        for (; n < runs.length; n++) {
+          const at = b.normalized.indexOf(runs[n], cursor);
+          if (at < 0 || at - cursor > maxGap) break;
+          cursor = at + runs[n].length;
+        }
+        if (n > best) best = n;
+        if (best === runs.length - 1) return best;
+      }
+    }
+    return Math.min(best, runs.length - 1);
+  }
+  function runEnds(run, edge = 16) {
+    const s = String(run);
+    return s.length <= edge * 2 + 1 ? `「${s}」` : `「${s.slice(0, edge)}…${s.slice(-edge)}」（${s.length} 字）`;
   }
   function allOffsets(hay, needle) {
     const out = [];
@@ -1974,8 +2001,8 @@ ${detail ?? ""}`);
         notify("error", title, err.message);
       });
     }, true);
-    const build = "anchor-sync-build:1fa1eca02ecb".split(":")[1];
-    console.log(`[anchor-sync] 起動しました v${"0.2.1"} build ${build}（${hotkey}）。変更するには GM_setValue('hotkey', …）`);
+    const build = "anchor-sync-build:4111199ac5b5".split(":")[1];
+    console.log(`[anchor-sync] 起動しました v${"0.2.2"} build ${build}（${hotkey}）。変更するには GM_setValue('hotkey', …）`);
   }
   install();
   var publicApi = { normalize, NORMALIZE_VERSION };
