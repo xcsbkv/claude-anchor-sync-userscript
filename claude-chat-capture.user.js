@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name          claude-chat-capture
 // @namespace     https://github.com/xcsbkv
-// @version       0.1.0
+// @version       0.1.1
 // @description   claude.ai の会話を木ごと全文で C2 へ送る（開いたスレッドは即時、ほかは更新された会話を数分おきに）
 // @author        xcsbkv
 // @match         https://claude.ai/*
@@ -264,6 +264,12 @@ claude.ai にログインした状態のタブで実行してください。`,
       this.name = "ChatCaptureError";
     }
   };
+  var ChatDetailBehindError = class extends ChatCaptureError {
+    constructor(message) {
+      super(message);
+      this.name = "ChatDetailBehindError";
+    }
+  };
   function assertPage({ limit, offset }) {
     if (!Number.isInteger(limit) || limit <= 0) throw new TypeError("limit は正の整数");
     if (!Number.isInteger(offset) || offset < 0) throw new TypeError("offset は 0 以上の整数");
@@ -410,6 +416,13 @@ claude.ai にログインした状態のタブで実行してください。`,
       throw new ChatCaptureError(`取得した会話の uuid が頼んだものと違います（${conv.uuid} / ${expectedId}）。`);
     }
     if (!Array.isArray(conv.chat_messages)) throw new ChatCaptureError("chat_messages がありません。");
+    const listUpdated = timeOf(listItem?.updated_at);
+    const detailUpdated = timeOf(conv.updated_at);
+    if (Number.isFinite(listUpdated) && Number.isFinite(detailUpdated) && detailUpdated < listUpdated) {
+      throw new ChatDetailBehindError(
+        `会話 ${conv.uuid} の詳細が一覧より古い（詳細 ${conv.updated_at} ＜ 一覧 ${listItem.updated_at}）。claude.ai の側でまだ揃っていない＝この回は送らず、次の回に取り直します。`
+      );
+    }
     const conversation = { id: capped(conv.uuid, CHAT_LIMITS.conversationId, "会話の id") };
     if (typeof conv.name === "string") conversation.title = capped(conv.name, CHAT_LIMITS.title, "題名");
     const project = projectOf(conv, listItem);
@@ -895,8 +908,8 @@ ${detail ?? ""}`.trimEnd();
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") poll();
     });
-    const build = "anchor-sync-build:47c686a69517".split(":")[1];
-    console.log(`${TAG} 起動しました v${"0.1.0"} build ${build}（一覧は ${POLL_MS / 6e4} 分ごと）`);
+    const build = "anchor-sync-build:3c75ea21f3e9".split(":")[1];
+    console.log(`${TAG} 起動しました v${"0.1.1"} build ${build}（一覧は ${POLL_MS / 6e4} 分ごと）`);
   }
   install();
   var publicApi = {
